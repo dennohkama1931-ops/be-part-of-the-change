@@ -1,0 +1,1405 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Momentum — Dark purple goal tracker with a live pie chart, alarms, library, and automatic plans for every goal." />
+  <title>Momentum — Goal Tracker</title>
+  <style>
+    :root {
+      --accent: #9333ea;
+      --accent-hover: #7e22ce;
+      --accent-soft: #3b1d66;
+      --bg: #140b24;
+      --surface: #1f1238;
+      --surface-alt: #180d2c;
+      --border: #382163;
+      --text: #f5f3ff;
+      --text-muted: #c4b5fd;
+    }
+
+    body.light-mode {
+      --accent-soft: #ede9fe;
+      --bg: #f5f3ff;
+      --surface: #ffffff;
+      --surface-alt: #faf5ff;
+      --border: #ddd6fe;
+      --text: #1f1238;
+      --text-muted: #6b21a8;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 20px 16px;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .app-shell {
+      display: flex;
+      width: 100%;
+      max-width: 1020px;
+      background: var(--surface);
+      border-radius: 16px;
+      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.4);
+      overflow: hidden;
+      min-height: 660px;
+      border: 1px solid var(--border);
+    }
+
+    .sidebar {
+      width: 236px;
+      background: var(--surface-alt);
+      border-right: 1px solid var(--border);
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .brand-corner {
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      color: #ffffff;
+      padding: 4px 8px 12px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    body.light-mode .brand-corner { color: var(--accent); }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .sidebar-profile {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px;
+      margin-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    .profile-circle {
+      min-width: 44px;
+      height: 44px;
+      padding: 0 8px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid var(--accent-soft);
+      overflow: hidden;
+      flex-shrink: 0;
+      max-width: 82px;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .profile-circle img { width: 100%; height: 100%; object-fit: cover; }
+    .sidebar-profile-meta { min-width: 0; }
+    .sidebar-profile-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sidebar-profile-role { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .nav-btn {
+      width: 100%;
+      text-align: left;
+      padding: 9px 12px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .nav-btn:hover { background: var(--accent-soft); }
+    .nav-btn.active { background: var(--accent); color: #ffffff; }
+
+    .nav-btn.new-goal-nav {
+      border: 1px dashed var(--accent);
+      color: var(--text);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+    .nav-btn.new-goal-nav.active { background: var(--accent); color: #ffffff; border-style: solid; }
+
+    .nav-section-label {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      padding: 10px 12px 4px;
+      font-weight: 700;
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding-left: 8px;
+    }
+
+    .main-content { flex: 1; padding: 26px 28px; min-width: 0; overflow-y: auto; }
+    .main-header { margin-bottom: 20px; }
+    h1 { margin: 0 0 4px 0; font-size: 22px; }
+    .subtitle { margin: 0; font-size: 13.5px; color: var(--text-muted); }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .alarm-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(239, 68, 68, 0.2);
+      border: 1px solid #ef4444;
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      animation: pulseAlarm 1.2s infinite;
+    }
+    .alarm-banner.active { display: flex; }
+
+    @keyframes pulseAlarm {
+      0%, 100% { border-color: #ef4444; }
+      50% { border-color: #fca5a5; }
+    }
+
+    .progress-section { margin-bottom: 20px; }
+    .progress-header { display: flex; justify-content: space-between; font-size: 13.5px; color: var(--text-muted); margin-bottom: 6px; }
+    .progress-bar-bg { width: 100%; height: 10px; background-color: var(--border); border-radius: 999px; overflow: hidden; }
+    .progress-bar-fill { height: 100%; width: 0%; background-color: var(--accent); border-radius: 999px; transition: width 0.25s ease, background-color 0.25s ease; }
+    .progress-bar-fill.complete { background-color: #16a34a; }
+
+    .card { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+    .card h3 { margin: 0 0 12px 0; font-size: 15px; }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .form-group { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+    .form-grid .form-group { margin-bottom: 0; }
+    label { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+
+    input[type="text"], input[type="number"], input[type="time"], textarea, select {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      font-family: inherit;
+      background: var(--surface);
+      color: var(--text);
+    }
+    textarea { resize: vertical; min-height: 70px; }
+
+    button.primary-btn { padding: 9px 16px; background: var(--accent); color: #fff; border: none; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; }
+    button.primary-btn:hover { background: var(--accent-hover); }
+    button.secondary-btn { padding: 9px 14px; background: var(--border); color: var(--text); border: none; border-radius: 8px; font-size: 13.5px; font-weight: 500; cursor: pointer; }
+    button.danger-solid-btn { padding: 9px 14px; background: #ef4444; color: #fff; border: none; border-radius: 8px; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+    button.danger-btn { background: none; color: #f87171; border: none; padding: 5px 8px; border-radius: 6px; font-size: 12.5px; cursor: pointer; }
+    button.danger-btn:hover { background: rgba(239, 68, 68, 0.14); }
+
+    ul.goal-list { list-style: none; padding: 0; margin: 0; }
+    ul.goal-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 12px; border-bottom: 1px solid var(--border); }
+    ul.goal-list li:last-child { border-bottom: none; }
+    ul.goal-list li.done .goal-title { text-decoration: line-through; color: var(--text-muted); }
+    .goal-left { display: flex; align-items: center; gap: 10px; cursor: pointer; min-width: 0; }
+    .goal-meta { font-size: 11.5px; color: var(--text-muted); }
+
+    .achieved-badge {
+      font-size: 11.5px; font-weight: 600; color: #4ade80;
+      background: rgba(22, 163, 74, 0.18); padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+    }
+
+    .goal-plan-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .goal-plan-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .plan-phase {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      margin-bottom: 8px;
+    }
+    .plan-phase:last-child { margin-bottom: 0; }
+    .plan-phase-title { font-weight: 700; font-size: 13.5px; margin-bottom: 3px; color: #ffffff; }
+    body.light-mode .plan-phase-title { color: var(--text); }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+    .stat-card { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 10px; padding: 14px; text-align: center; }
+    .stat-value { font-size: 22px; font-weight: 700; color: var(--accent); }
+    .stat-label { font-size: 12px; color: var(--text-muted); }
+
+    .pie-layout { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+    .pie-legend { display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; }
+    .legend-item { display: flex; align-items: center; gap: 8px; }
+    .legend-dot { width: 12px; height: 12px; border-radius: 999px; flex-shrink: 0; }
+
+    .live-clock { font-size: 44px; font-weight: 700; text-align: center; letter-spacing: 2px; font-variant-numeric: tabular-nums; margin: 6px 0 4px; }
+    .live-date { text-align: center; font-size: 13px; color: var(--text-muted); margin-bottom: 10px; }
+    .timer-display { font-size: 42px; font-weight: 700; text-align: center; letter-spacing: 2px; font-variant-numeric: tabular-nums; margin: 12px 0; color: var(--accent); }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
+    .swatch-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .swatch { width: 32px; height: 32px; border-radius: 999px; border: 3px solid transparent; cursor: pointer; }
+    .swatch.active { border-color: var(--text); }
+
+    .draggable-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+    .draggable-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface); cursor: grab; user-select: none;
+    }
+    .draggable-item:active { cursor: grabbing; }
+    .draggable-item.dragging { opacity: 0.5; border-style: dashed; }
+    .rank-pill { font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--text); }
+
+    .status-msg { font-size: 12.5px; color: #4ade80; font-weight: 600; }
+    .empty-text { color: var(--text-muted); font-size: 13.5px; text-align: center; padding: 16px; }
+
+    @media (max-width: 780px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 720px) {
+      .app-shell { flex-direction: column; }
+      .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+      .form-grid, .stats-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand-corner">
+        <span class="brand-dot"></span>
+        <span>Momentum</span>
+      </div>
+
+      <div class="sidebar-profile" id="sidebarProfileBtn" title="Open Personal Information">
+        <div class="profile-circle" id="profileAvatar">User</div>
+        <div class="sidebar-profile-meta">
+          <div class="sidebar-profile-name" id="sidebarName">User</div>
+          <div class="sidebar-profile-role" id="sidebarFocus">General Focus</div>
+        </div>
+      </div>
+
+      <button class="nav-btn new-goal-nav" data-tab="new-goal">+ New Goal</button>
+      <button class="nav-btn active" data-tab="today">Today's Goals</button>
+      <button class="nav-btn" data-tab="dashboard">Dashboard</button>
+      <button class="nav-btn" data-tab="goal-plan">Goal Plans</button>
+      <button class="nav-btn" data-tab="library">Library</button>
+      <button class="nav-btn" data-tab="schedule">Schedule</button>
+      <button class="nav-btn" data-tab="timer">Timer &amp; Alarm</button>
+      <button class="nav-btn" data-tab="profile">Profile Info</button>
+
+      <div class="nav-section-label">Settings</div>
+      <button class="nav-btn" data-tab="settings-importance">Importance (Drag)</button>
+      <button class="nav-btn" data-tab="settings-appearance">Dark Mode &amp; Colors</button>
+
+      <div class="sidebar-footer">
+        <span id="sidebarClock">--:--:--</span>
+        <span id="activeReminderBadge">Alarm: Off</span>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <div class="main-header">
+        <div>
+          <h1 id="pageHeading">Today's Goals</h1>
+          <p class="subtitle" id="greetingText">Stay consistent and track your daily progress.</p>
+        </div>
+      </div>
+
+      <div class="alarm-banner" id="alarmBanner">
+        <div>
+          <strong id="alarmBannerTitle">Alarm!</strong>
+          <div class="goal-meta" id="alarmBannerText" style="color:var(--text);">Time to check in on your goals.</div>
+        </div>
+        <button type="button" class="danger-solid-btn" id="stopAlarmBtn">Stop Alarm</button>
+      </div>
+
+      <section id="tab-today" class="tab-panel active">
+        <div class="progress-section">
+          <div class="progress-header">
+            <span id="progressText">0 / 0 goals done</span>
+            <span id="progressPercent">0%</span>
+          </div>
+          <div class="progress-bar-bg">
+            <div id="progressBarFill" class="progress-bar-fill"></div>
+          </div>
+        </div>
+        <div class="card">
+          <ul class="goal-list" id="goalList"></ul>
+        </div>
+      </section>
+
+      <section id="tab-new-goal" class="tab-panel">
+        <div class="card">
+          <h3>Create a New Goal</h3>
+          <form id="newGoalForm">
+            <div class="form-group">
+              <label for="newGoalText">Goal Name</label>
+              <input type="text" id="newGoalText" placeholder="e.g., Read 20 pages daily" required />
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="newGoalCategory">Category</label>
+                <select id="newGoalCategory">
+                  <option value="General">General</option>
+                  <option value="Health & Fitness">Health &amp; Fitness</option>
+                  <option value="Study & Learning">Study &amp; Learning</option>
+                  <option value="Work & Career">Work &amp; Career</option>
+                  <option value="Finance">Finance</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="newGoalTime">Scheduled Time (optional)</label>
+                <input type="time" id="newGoalTime" />
+              </div>
+            </div>
+            <div class="btn-row">
+              <button type="submit" class="primary-btn">Add Goal</button>
+              <span class="status-msg" id="newGoalStatus"></span>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section id="tab-dashboard" class="tab-panel">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-value" id="statActivityPct">0%</div>
+            <div class="stat-label">Goal Progress</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="statTotal">0</div>
+            <div class="stat-label">Total Goals</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="statDone">0</div>
+            <div class="stat-label">Completed</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="statRemaining">0</div>
+            <div class="stat-label">Remaining</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Goal &amp; Activity Pie Chart</h3>
+          <div class="pie-layout">
+            <svg id="pieChartSvg" width="180" height="180" viewBox="0 0 180 180" aria-label="Goal progress pie chart">
+              <circle cx="90" cy="90" r="76" fill="var(--border)"></circle>
+              <text id="pieCenterText" x="90" y="96" text-anchor="middle" fill="var(--text)" font-size="22" font-weight="700">0%</text>
+            </svg>
+            <div class="pie-legend">
+              <div class="goal-title" id="pieGoalTitle">Goal: Not set yet</div>
+              <div class="goal-meta" id="pieTargetMeta">Add a Main Goal or Daily Goal Target in Profile Info.</div>
+              <div class="legend-item">
+                <span class="legend-dot" style="background:#16a34a;"></span>
+                <span id="legendDone">Completed: 0</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-dot" style="background:var(--accent);"></span>
+                <span id="legendRemaining">Remaining: 0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Top Priority Goals (Importance Order)</h3>
+          <ul class="goal-list" id="dashboardPriorityList"></ul>
+        </div>
+      </section>
+
+      <section id="tab-goal-plan" class="tab-panel">
+        <div class="card">
+          <h3>Custom Goal Plan Builder</h3>
+          <p class="subtitle" style="margin-bottom:12px;">Every goal you add in Profile Info, Importance (Drag), or Today's Goals automatically gets a plan below. Add an extra goal here too if needed.</p>
+          <div class="form-grid">
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="planGoalInput">Extra Goal to Plan</label>
+              <input type="text" id="planGoalInput" placeholder="e.g., Launch portfolio site" />
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="planHorizonSelect">Timeframe</label>
+              <select id="planHorizonSelect">
+                <option value="30">30 Days (Sprint)</option>
+                <option value="60">60 Days (Build)</option>
+                <option value="90">90 Days (Mastery)</option>
+              </select>
+            </div>
+          </div>
+          <div class="btn-row" style="margin-top:12px;">
+            <button type="button" class="primary-btn" id="generatePlanBtn">Refresh All Goal Plans</button>
+            <span class="status-msg" id="planStatus"></span>
+          </div>
+        </div>
+        <div id="goalPlanOutput"></div>
+      </section>
+
+      <section id="tab-library" class="tab-panel">
+        <div class="card">
+          <div class="btn-row" style="justify-content:space-between; margin-bottom:10px;">
+            <h3 style="margin:0;">Goals Achieved in <span id="currentMonthLabel">This Month</span></h3>
+            <span class="achieved-badge" id="monthlyAchievedCount">0 achieved</span>
+          </div>
+          <ul class="goal-list" id="monthlyAchievedList"></ul>
+        </div>
+
+        <div class="card">
+          <h3>Save Custom Goal Template</h3>
+          <form id="customTemplateForm">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="tplText">Template Name</label>
+                <input type="text" id="tplText" placeholder="e.g., Stretch for 10 mins" required />
+              </div>
+              <div class="form-group">
+                <label for="tplCategory">Category</label>
+                <select id="tplCategory">
+                  <option value="General">General</option>
+                  <option value="Health & Fitness">Health &amp; Fitness</option>
+                  <option value="Study & Learning">Study &amp; Learning</option>
+                  <option value="Work & Career">Work &amp; Career</option>
+                  <option value="Finance">Finance</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" class="primary-btn">Save to Library</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="form-grid" style="margin-bottom:14px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="librarySearch">Search Templates</label>
+              <input type="text" id="librarySearch" placeholder="Filter by name..." />
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="libraryFilterCategory">Category Filter</label>
+              <select id="libraryFilterCategory">
+                <option value="All">All Categories</option>
+                <option value="General">General</option>
+                <option value="Health & Fitness">Health &amp; Fitness</option>
+                <option value="Study & Learning">Study &amp; Learning</option>
+                <option value="Work & Career">Work &amp; Career</option>
+                <option value="Finance">Finance</option>
+              </select>
+            </div>
+          </div>
+          <div class="btn-row" style="justify-content:space-between; margin-bottom:10px;">
+            <h3 style="margin:0;">Saved Templates</h3>
+            <button type="button" class="secondary-btn" id="resetLibraryBtn">Reset Defaults</button>
+          </div>
+          <ul class="goal-list" id="libraryList"></ul>
+        </div>
+      </section>
+
+      <section id="tab-schedule" class="tab-panel">
+        <div class="card">
+          <h3>Daily Schedule</h3>
+          <ul class="goal-list" id="scheduleList"></ul>
+        </div>
+      </section>
+
+      <section id="tab-timer" class="tab-panel">
+        <div class="card">
+          <h3>Live Clock &amp; Daily Alarm</h3>
+          <div class="live-clock" id="liveClock">--:--:--</div>
+          <div class="live-date" id="liveDate"></div>
+          <form id="reminderForm">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="reminderTime">Alarm time (rings daily)</label>
+                <input type="time" id="reminderTime" />
+              </div>
+              <div class="form-group" style="justify-content:flex-end;">
+                <div class="btn-row">
+                  <button type="submit" class="primary-btn">Set Alarm</button>
+                  <button type="button" class="secondary-btn" id="clearAlarmBtn">Off</button>
+                  <button type="button" class="secondary-btn" id="testAlarmBtn">Test Ring</button>
+                </div>
+              </div>
+            </div>
+            <span class="status-msg" id="reminderSaveStatus"></span>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>Check-In Countdown Timer</h3>
+          <div class="form-group">
+            <label for="timerMinutes">Minutes until alarm rings</label>
+            <input type="number" id="timerMinutes" min="1" max="240" value="25" />
+          </div>
+          <div class="timer-display" id="timerDisplay">25:00</div>
+          <div class="btn-row" style="justify-content:center;">
+            <button type="button" class="primary-btn" id="startTimerBtn">Start Timer</button>
+            <button type="button" class="secondary-btn" id="pauseTimerBtn">Pause</button>
+            <button type="button" class="secondary-btn" id="resetTimerBtn">Reset</button>
+          </div>
+          <p class="subtitle" id="timerStatus" style="text-align:center; margin-top:10px;"></p>
+        </div>
+      </section>
+
+      <section id="tab-settings-importance" class="tab-panel">
+        <div class="card">
+          <h3>Goal Importance (Drag &amp; Drop to Rank)</h3>
+          <p class="subtitle" style="margin-bottom:12px;">Drag any item up or down to set its importance in your goals. Top items are Highest Importance.</p>
+          <form id="addImportanceForm" class="form-grid" style="margin-bottom:14px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="importanceInput">Add Goal / Priority</label>
+              <input type="text" id="importanceInput" placeholder="e.g., Finish thesis chapter" required />
+            </div>
+            <div class="form-group" style="justify-content:flex-end;">
+              <button type="submit" class="primary-btn">Add Priority</button>
+            </div>
+          </form>
+          <ul class="draggable-list" id="importanceList"></ul>
+        </div>
+      </section>
+
+      <section id="tab-settings-appearance" class="tab-panel">
+        <div class="card">
+          <h3>Dark Mode</h3>
+          <div class="toggle-row">
+            <div>
+              <div style="font-weight:600; font-size:14px;">Dark Purple Theme</div>
+              <div class="subtitle">Toggle between Dark Purple Mode and Light Mode.</div>
+            </div>
+            <button type="button" class="primary-btn" id="themeModeToggleBtn">Switch to Light Mode</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Accent Color</h3>
+          <div class="swatch-row" id="swatchRow">
+            <button type="button" class="swatch" data-color="#9333ea" data-hover="#7e22ce" style="background:#9333ea;" title="Purple"></button>
+            <button type="button" class="swatch" data-color="#2563eb" data-hover="#1d4ed8" style="background:#2563eb;" title="Blue"></button>
+            <button type="button" class="swatch" data-color="#16a34a" data-hover="#15803d" style="background:#16a34a;" title="Green"></button>
+            <button type="button" class="swatch" data-color="#ea580c" data-hover="#c2410c" style="background:#ea580c;" title="Orange"></button>
+            <button type="button" class="swatch" data-color="#e11d48" data-hover="#be123c" style="background:#e11d48;" title="Rose"></button>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-profile" class="tab-panel">
+        <div class="card">
+          <h3>Personal Information &amp; Avatar</h3>
+          <form id="profileForm">
+            <div class="form-group">
+              <label for="avatarUpload">Profile Picture (optional)</label>
+              <input type="file" id="avatarUpload" accept="image/*" />
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="userName">Your Name</label>
+                <input type="text" id="userName" placeholder="e.g., Alex" />
+              </div>
+              <div class="form-group">
+                <label for="focusArea">Main Focus Area</label>
+                <select id="focusArea">
+                  <option value="General">General</option>
+                  <option value="Health & Fitness">Health &amp; Fitness</option>
+                  <option value="Study & Learning">Study &amp; Learning</option>
+                  <option value="Work & Career">Work &amp; Career</option>
+                  <option value="Finance">Finance</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="mainGoal">Main Goal</label>
+                <input type="text" id="mainGoal" placeholder="e.g., Read 30 books this year" />
+              </div>
+              <div class="form-group">
+                <label for="dailyTarget">Daily Goal Target</label>
+                <input type="number" id="dailyTarget" min="1" max="50" placeholder="e.g., 5" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="personalNotes">Notes &amp; Motivation</label>
+              <textarea id="personalNotes" placeholder="Write why this goal matters..."></textarea>
+            </div>
+            <div class="btn-row">
+              <button type="submit" class="primary-btn">Save Profile</button>
+              <button type="button" class="secondary-btn" id="clearProfileBtn">Clear</button>
+              <button type="button" class="secondary-btn" id="downloadBackupBtn">Download Backup</button>
+              <span class="status-msg" id="saveStatus"></span>
+            </div>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const GOALS_KEY = "momentum_goals_v1";
+      const PROFILE_KEY = "momentum_profile_v1";
+      const TEMPLATES_KEY = "momentum_templates_v1";
+      const THEME_KEY = "momentum_theme_v1";
+      const REMINDER_KEY = "momentum_reminder_v1";
+      const IMPORTANCE_KEY = "momentum_importance_v1";
+
+      const DEFAULT_TEMPLATES = [
+        { text: "Drink 2L of water", category: "Health & Fitness" },
+        { text: "Read 20 pages", category: "Study & Learning" },
+        { text: "30-minute walk or workout", category: "Health & Fitness" },
+        { text: "Review daily budget", category: "Finance" }
+      ];
+
+      const DEFAULT_IMPORTANCE = ["Core Daily Goals", "Health & Fitness Goal", "Study / Career Milestone"];
+
+      function loadJSON(key, fallback) {
+        try {
+          const raw = window.localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (err) { return fallback; }
+      }
+
+      function saveJSON(key, value) {
+        try { window.localStorage.setItem(key, JSON.stringify(value)); } catch (err) {}
+      }
+
+      let goals = loadJSON(GOALS_KEY, null);
+      if (!Array.isArray(goals)) {
+        const legacyHabits = loadJSON("momentum_habits_v1", []);
+        goals = Array.isArray(legacyHabits) ? legacyHabits : [];
+      }
+
+      let profile = loadJSON(PROFILE_KEY, { name: "", focusArea: "General", mainGoal: "", dailyTarget: "", notes: "", avatar: "" });
+      let templates = loadJSON(TEMPLATES_KEY, DEFAULT_TEMPLATES);
+      if (!Array.isArray(templates) || templates.length === 0) templates = DEFAULT_TEMPLATES.slice();
+
+      let importanceItems = loadJSON(IMPORTANCE_KEY, DEFAULT_IMPORTANCE);
+      if (!Array.isArray(importanceItems) || importanceItems.length === 0) importanceItems = DEFAULT_IMPORTANCE.slice();
+
+      let theme = loadJSON(THEME_KEY, { dark: true, color: "#9333ea", hover: "#7e22ce" });
+      let reminderTime = loadJSON(REMINDER_KEY, "");
+      let lastReminderFiredKey = "";
+
+      const tabTitles = {
+        today: "Today's Goals",
+        "new-goal": "New Goal",
+        dashboard: "Dashboard",
+        "goal-plan": "Goal Plans",
+        library: "Library",
+        schedule: "Schedule",
+        timer: "Timer & Alarm",
+        profile: "Profile Info",
+        "settings-importance": "Importance (Drag)",
+        "settings-appearance": "Dark Mode & Colors"
+      };
+
+      function switchTab(tabName) {
+        document.querySelectorAll(".nav-btn").forEach((btn) => btn.classList.toggle("active", btn.dataset.tab === tabName));
+        document.querySelectorAll(".tab-panel").forEach((panel) => panel.classList.toggle("active", panel.id === `tab-${tabName}`));
+        document.getElementById("pageHeading").textContent = tabTitles[tabName] || "Momentum";
+        if (tabName === "schedule") renderSchedule();
+        if (tabName === "dashboard") renderDashboard();
+        if (tabName === "goal-plan") renderGoalPlans();
+        if (tabName === "library") renderLibrary();
+        if (tabName === "settings-importance") renderImportanceList();
+      }
+
+      document.querySelectorAll(".nav-btn").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+      document.getElementById("sidebarProfileBtn").addEventListener("click", () => switchTab("profile"));
+
+      function collectAllUserGoals() {
+        const entries = [];
+        const seen = new Set();
+
+        function addEntry(text, source, category) {
+          const clean = (text || "").trim();
+          if (!clean) return;
+          const key = clean.toLowerCase();
+          if (seen.has(key)) return;
+          seen.add(key);
+          entries.push({ text: clean, source, category: category || profile.focusArea || "General" });
+        }
+
+        addEntry(profile.mainGoal, "Main Goal", profile.focusArea);
+        importanceItems.forEach((item, idx) => addEntry(item, `Priority #${idx + 1}`, profile.focusArea));
+        goals.forEach((g) => addEntry(g.text, "Today's Goal", g.category));
+        addEntry(document.getElementById("planGoalInput").value, "Custom Plan", profile.focusArea);
+
+        return entries;
+      }
+
+      function buildGoalPlan(goalText, days, target, category) {
+        const dailyCount = Math.max(1, parseInt(target, 10) || 3);
+        const phase1Days = Math.max(7, Math.round(days * 0.25));
+        const phases = [
+          {
+            title: `Phase 1 (Days 1–${phase1Days}): Clarify & Start Small`,
+            detail: `Define the exact finish line for "${goalText}". Set a daily reminder in Timer & Alarm and complete one low-friction step.`
+          },
+          {
+            title: `Phase 2 (Middle ${days} Days): Consistency & Target Lock`,
+            detail: `Track progress under ${category}. Aim for ${dailyCount} completed check-ins/day and keep "${goalText}" near the top of Importance (Drag).`
+          },
+          {
+            title: `Phase 3 (Final Stretch): Review & Lock In`,
+            detail: `Check Library for goals achieved this month, export a JSON backup in Profile Info, and scale up once your streak holds.`
+          }
+        ];
+        const steps = [
+          `Prep 15-min starter step for: ${goalText}`,
+          `Check in daily on: ${goalText}`
+        ];
+        return { phases, steps };
+      }
+
+      function renderGoalPlans() {
+        const days = parseInt(document.getElementById("planHorizonSelect").value, 10) || 30;
+        const allGoals = collectAllUserGoals();
+        const out = document.getElementById("goalPlanOutput");
+
+        if (allGoals.length === 0) {
+          out.innerHTML = `<div class="card"><div class="empty-text">No goals set yet. Add a <strong>Main Goal</strong> in Profile Info, add a goal in <strong>+ New Goal</strong>, or type one above.</div></div>`;
+          return;
+        }
+
+        out.innerHTML = "";
+        allGoals.forEach((entry) => {
+          const plan = buildGoalPlan(entry.text, days, profile.dailyTarget, entry.category);
+          const card = document.createElement("div");
+          card.className = "goal-plan-card";
+
+          const header = document.createElement("div");
+          header.className = "goal-plan-header";
+          header.innerHTML = `<div><div class="goal-title" style="font-weight:700; font-size:15px;">${entry.text}</div><div class="goal-meta">${entry.source} • ${entry.category} • ${days}-day plan</div></div>`;
+
+          const addBtn = document.createElement("button");
+          addBtn.type = "button";
+          addBtn.className = "secondary-btn";
+          addBtn.textContent = "Add Steps to Today's Goals";
+          addBtn.addEventListener("click", () => {
+            plan.steps.forEach((step) => {
+              goals.push({ text: step, category: entry.category, time: "", done: false, completedAt: null });
+            });
+            saveJSON(GOALS_KEY, goals);
+            renderGoals();
+            renderDashboard();
+            addBtn.textContent = "Added!";
+            setTimeout(() => (addBtn.textContent = "Add Steps to Today's Goals"), 1400);
+          });
+
+          header.appendChild(addBtn);
+          card.appendChild(header);
+
+          plan.phases.forEach((p) => {
+            const phaseDiv = document.createElement("div");
+            phaseDiv.className = "plan-phase";
+            phaseDiv.innerHTML = `<div class="plan-phase-title">${p.title}</div><div class="subtitle">${p.detail}</div>`;
+            card.appendChild(phaseDiv);
+          });
+
+          out.appendChild(card);
+        });
+      }
+
+      document.getElementById("generatePlanBtn").addEventListener("click", () => {
+        renderGoalPlans();
+        const status = document.getElementById("planStatus");
+        status.textContent = "All goal plans updated!";
+        setTimeout(() => (status.textContent = ""), 2000);
+      });
+
+      function applyTheme() {
+        const isDark = theme.dark !== false;
+        document.body.classList.toggle("light-mode", !isDark);
+        document.documentElement.style.setProperty("--accent", theme.color || "#9333ea");
+        document.documentElement.style.setProperty("--accent-hover", theme.hover || "#7e22ce");
+        document.getElementById("themeModeToggleBtn").textContent = isDark ? "Switch to Light Mode" : "Switch to Dark Mode";
+        document.querySelectorAll(".swatch").forEach((s) => s.classList.toggle("active", s.dataset.color === theme.color));
+      }
+
+      document.getElementById("themeModeToggleBtn").addEventListener("click", () => {
+        theme.dark = !(theme.dark !== false);
+        saveJSON(THEME_KEY, theme);
+        applyTheme();
+        renderDashboard();
+      });
+
+      document.querySelectorAll(".swatch").forEach((swatch) => {
+        swatch.addEventListener("click", () => {
+          theme.color = swatch.dataset.color;
+          theme.hover = swatch.dataset.hover;
+          saveJSON(THEME_KEY, theme);
+          applyTheme();
+          renderDashboard();
+        });
+      });
+
+      function getImportanceLabel(index, total) {
+        if (index === 0) return "Highest";
+        if (index === total - 1 && total > 1) return "Lower";
+        return `Priority #${index + 1}`;
+      }
+
+      function renderImportanceList() {
+        const list = document.getElementById("importanceList");
+        list.innerHTML = "";
+        importanceItems.forEach((labelText, idx) => {
+          const li = document.createElement("li");
+          li.className = "draggable-item";
+          li.draggable = true;
+          li.dataset.index = idx;
+
+          const left = document.createElement("div");
+          left.className = "goal-left";
+          left.innerHTML = `<span>⋮⋮</span><span class="goal-title">${labelText}</span>`;
+
+          const right = document.createElement("div");
+          right.className = "btn-row";
+          const pill = document.createElement("span");
+          pill.className = "rank-pill";
+          pill.textContent = getImportanceLabel(idx, importanceItems.length);
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "danger-btn";
+          delBtn.textContent = "Remove";
+          delBtn.addEventListener("click", () => {
+            importanceItems.splice(idx, 1);
+            saveJSON(IMPORTANCE_KEY, importanceItems);
+            renderImportanceList();
+            renderDashboard();
+            renderGoalPlans();
+          });
+
+          right.appendChild(pill);
+          right.appendChild(delBtn);
+          li.appendChild(left);
+          li.appendChild(right);
+
+          li.addEventListener("dragstart", () => li.classList.add("dragging"));
+          li.addEventListener("dragend", () => {
+            li.classList.remove("dragging");
+            importanceItems = Array.from(list.querySelectorAll(".draggable-item")).map(
+              (el) => importanceItems[Number(el.dataset.index)]
+            );
+            saveJSON(IMPORTANCE_KEY, importanceItems);
+            renderImportanceList();
+            renderDashboard();
+            renderGoalPlans();
+          });
+
+          li.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            const dragging = list.querySelector(".dragging");
+            if (!dragging || dragging === li) return;
+            const rect = li.getBoundingClientRect();
+            const before = e.clientY < rect.top + rect.height / 2;
+            list.insertBefore(dragging, before ? li : li.nextSibling);
+          });
+
+          list.appendChild(li);
+        });
+      }
+
+      document.getElementById("addImportanceForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const input = document.getElementById("importanceInput");
+        const text = input.value.trim();
+        if (!text) return;
+        importanceItems.push(text);
+        saveJSON(IMPORTANCE_KEY, importanceItems);
+        input.value = "";
+        renderImportanceList();
+        renderDashboard();
+        renderGoalPlans();
+      });
+
+      function getAvatarLabel(name) {
+        const clean = (name || "").trim();
+        return clean ? clean.split(/\s+/)[0] : "User";
+      }
+
+      function applyProfile() {
+        document.getElementById("userName").value = profile.name || "";
+        document.getElementById("focusArea").value = profile.focusArea || "General";
+        document.getElementById("mainGoal").value = profile.mainGoal || "";
+        document.getElementById("dailyTarget").value = profile.dailyTarget || "";
+        document.getElementById("personalNotes").value = profile.notes || "";
+
+        const displayName = (profile.name || "").trim() || "User";
+        document.getElementById("sidebarName").textContent = displayName;
+        document.getElementById("sidebarFocus").textContent = profile.focusArea || "General Focus";
+
+        const avatarEl = document.getElementById("profileAvatar");
+        avatarEl.innerHTML = profile.avatar ? `<img src="${profile.avatar}" alt="${displayName}" />` : getAvatarLabel(profile.name);
+
+        document.getElementById("greetingText").textContent = profile.name
+          ? `Welcome back, ${profile.name}${profile.mainGoal ? " — " + profile.mainGoal : ""}`
+          : "Stay consistent and track your daily progress.";
+      }
+
+      document.getElementById("avatarUpload").addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => { profile.avatar = reader.result; saveJSON(PROFILE_KEY, profile); applyProfile(); };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById("profileForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        profile.name = document.getElementById("userName").value.trim();
+        profile.focusArea = document.getElementById("focusArea").value;
+        profile.mainGoal = document.getElementById("mainGoal").value.trim();
+        profile.dailyTarget = document.getElementById("dailyTarget").value.trim();
+        profile.notes = document.getElementById("personalNotes").value.trim();
+        saveJSON(PROFILE_KEY, profile);
+        applyProfile();
+        renderDashboard();
+        renderGoalPlans();
+        const status = document.getElementById("saveStatus");
+        status.textContent = "Saved!";
+        setTimeout(() => (status.textContent = ""), 2500);
+      });
+
+      document.getElementById("clearProfileBtn").addEventListener("click", () => {
+        profile = { name: "", focusArea: "General", mainGoal: "", dailyTarget: "", notes: "", avatar: "" };
+        saveJSON(PROFILE_KEY, profile);
+        applyProfile();
+        renderDashboard();
+        renderGoalPlans();
+      });
+
+      document.getElementById("downloadBackupBtn").addEventListener("click", () => {
+        const data = { goals, profile, templates, importanceItems, theme, reminderTime, exportedAt: new Date().toISOString() };
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "momentum-backup.json";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      });
+
+      function renderGoals() {
+        const list = document.getElementById("goalList");
+        list.innerHTML = "";
+        const total = goals.length;
+        const done = goals.filter((g) => g.done).length;
+        const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+
+        document.getElementById("progressText").textContent = `${done} / ${total} goals done`;
+        document.getElementById("progressPercent").textContent = `${pct}%`;
+        const fill = document.getElementById("progressBarFill");
+        fill.style.width = `${pct}%`;
+        fill.classList.toggle("complete", total > 0 && done === total);
+
+        if (total === 0) {
+          list.innerHTML = `<div class="empty-text">No goals yet. Click <strong>+ New Goal</strong> or add steps from <strong>Goal Plans</strong>!</div>`;
+          return;
+        }
+
+        goals.forEach((goal, idx) => {
+          const li = document.createElement("li");
+          if (goal.done) li.classList.add("done");
+
+          const left = document.createElement("div");
+          left.className = "goal-left";
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = Boolean(goal.done);
+
+          const textWrap = document.createElement("div");
+          textWrap.innerHTML = `<div class="goal-title">${goal.text}</div><div class="goal-meta">${goal.category || "General"}${goal.time ? " • " + goal.time : ""}</div>`;
+
+          left.appendChild(cb);
+          left.appendChild(textWrap);
+          left.addEventListener("click", () => {
+            const nextDone = !goals[idx].done;
+            goals[idx].done = nextDone;
+            goals[idx].completedAt = nextDone ? new Date().toISOString() : null;
+            saveJSON(GOALS_KEY, goals);
+            renderGoals();
+            renderDashboard();
+            renderMonthlyAchieved();
+          });
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "danger-btn";
+          delBtn.textContent = "Delete";
+          delBtn.addEventListener("click", () => {
+            goals.splice(idx, 1);
+            saveJSON(GOALS_KEY, goals);
+            renderGoals();
+            renderDashboard();
+            renderMonthlyAchieved();
+            renderGoalPlans();
+          });
+
+          li.appendChild(left);
+          li.appendChild(delBtn);
+          list.appendChild(li);
+        });
+      }
+
+      document.getElementById("newGoalForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const text = document.getElementById("newGoalText").value.trim();
+        if (!text) return;
+        goals.push({ text, category: document.getElementById("newGoalCategory").value, time: document.getElementById("newGoalTime").value, done: false, completedAt: null });
+        saveJSON(GOALS_KEY, goals);
+        e.target.reset();
+        const status = document.getElementById("newGoalStatus");
+        status.textContent = "Goal added!";
+        setTimeout(() => (status.textContent = ""), 2000);
+        renderGoals();
+        renderDashboard();
+        renderGoalPlans();
+      });
+
+      function polarToCartesian(cx, cy, r, angleDeg) {
+        const rad = ((angleDeg - 90) * Math.PI) / 180;
+        return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+      }
+
+      function describeSlice(cx, cy, r, startAngle, endAngle) {
+        const start = polarToCartesian(cx, cy, r, endAngle);
+        const end = polarToCartesian(cx, cy, r, startAngle);
+        const largeArc = endAngle - startAngle <= 180 ? "0" : "1";
+        return `M ${cx} ${cy} L ${start.x} ${start.y} A ${r} ${r} 0 ${largeArc} 0 ${end.x} ${end.y} Z`;
+      }
+
+      function renderDashboard() {
+        const total = goals.length;
+        const done = goals.filter((g) => g.done).length;
+        const target = Math.max(0, parseInt(profile.dailyTarget, 10) || 0);
+        const denominator = target > 0 ? Math.max(total, target) : total;
+        const pct = denominator === 0 ? 0 : Math.min(100, Math.round((done / denominator) * 100));
+        const remaining = Math.max(0, (target > 0 ? target : total) - done);
+
+        document.getElementById("statActivityPct").textContent = `${pct}%`;
+        document.getElementById("statTotal").textContent = total;
+        document.getElementById("statDone").textContent = done;
+        document.getElementById("statRemaining").textContent = remaining;
+
+        document.getElementById("pieGoalTitle").textContent = profile.mainGoal ? `Goal: ${profile.mainGoal}` : "Goal: Not set yet";
+        document.getElementById("pieTargetMeta").textContent = target > 0
+          ? `Progress toward daily goal target of ${target} (${done}/${target})`
+          : total > 0 ? `Completed ${done} of ${total} goals` : "Add a Main Goal or Daily Goal Target in Profile Info.";
+        document.getElementById("legendDone").textContent = `Completed: ${done}`;
+        document.getElementById("legendRemaining").textContent = `Remaining: ${remaining}`;
+
+        const svg = document.getElementById("pieChartSvg");
+        const accentColor = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#9333ea";
+        const doneAngle = (pct / 100) * 360;
+
+        let slicesHtml = `<circle cx="90" cy="90" r="76" fill="var(--border)"></circle>`;
+        if (pct >= 100) {
+          slicesHtml = `<circle cx="90" cy="90" r="76" fill="#16a34a"></circle>`;
+        } else if (pct > 0) {
+          slicesHtml += `<path d="${describeSlice(90, 90, 76, 0, doneAngle)}" fill="#16a34a"></path>`;
+          slicesHtml += `<path d="${describeSlice(90, 90, 76, doneAngle, 360)}" fill="${accentColor}" opacity="0.55"></path>`;
+        }
+        slicesHtml += `<circle cx="90" cy="90" r="44" fill="var(--surface-alt)"></circle>`;
+        slicesHtml += `<text x="90" y="97" text-anchor="middle" fill="var(--text)" font-size="22" font-weight="700">${pct}%</text>`;
+        svg.innerHTML = slicesHtml;
+
+        const pList = document.getElementById("dashboardPriorityList");
+        pList.innerHTML = "";
+        if (importanceItems.length === 0) {
+          pList.innerHTML = `<div class="empty-text">No priorities set. Drag &amp; add them in Importance (Drag).</div>`;
+        } else {
+          importanceItems.forEach((item, idx) => {
+            const li = document.createElement("li");
+            li.innerHTML = `<span class="goal-title">${item}</span><span class="rank-pill">${getImportanceLabel(idx, importanceItems.length)}</span>`;
+            pList.appendChild(li);
+          });
+        }
+      }
+
+      function renderMonthlyAchieved() {
+        const now = new Date();
+        const monthName = now.toLocaleString(undefined, { month: "long", year: "numeric" });
+        document.getElementById("currentMonthLabel").textContent = monthName;
+
+        const achieved = goals.filter((g) => {
+          if (!g.done || !g.completedAt) return false;
+          const d = new Date(g.completedAt);
+          return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+        });
+
+        document.getElementById("monthlyAchievedCount").textContent = `${achieved.length} achieved`;
+        const list = document.getElementById("monthlyAchievedList");
+        list.innerHTML = "";
+
+        if (achieved.length === 0) {
+          list.innerHTML = `<div class="empty-text">Empty</div>`;
+          return;
+        }
+        achieved.forEach((g) => {
+          const dateStr = new Date(g.completedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+          const li = document.createElement("li");
+          li.innerHTML = `<div><div class="goal-title">${g.text}</div><div class="goal-meta">${g.category || "General"} • Achieved ${dateStr}</div></div><span class="achieved-badge">Achieved</span>`;
+          list.appendChild(li);
+        });
+      }
+
+      function renderLibrary() {
+        renderMonthlyAchieved();
+        const list = document.getElementById("libraryList");
+        const query = (document.getElementById("librarySearch").value || "").trim().toLowerCase();
+        const catFilter = document.getElementById("libraryFilterCategory").value || "All";
+        list.innerHTML = "";
+
+        const filtered = templates.filter((tpl) => (catFilter === "All" || tpl.category === catFilter) && (!query || tpl.text.toLowerCase().includes(query)));
+        if (filtered.length === 0) {
+          list.innerHTML = `<div class="empty-text">No templates match your filter.</div>`;
+          return;
+        }
+        filtered.forEach((tpl) => {
+          const actualIdx = templates.indexOf(tpl);
+          const li = document.createElement("li");
+          li.innerHTML = `<div><div class="goal-title">${tpl.text}</div><div class="goal-meta">${tpl.category}</div></div>`;
+          const actions = document.createElement("div");
+          actions.className = "btn-row";
+          const useBtn = document.createElement("button");
+          useBtn.type = "button";
+          useBtn.className = "primary-btn";
+          useBtn.textContent = "Add";
+          useBtn.addEventListener("click", () => {
+            goals.push({ text: tpl.text, category: tpl.category, time: "", done: false, completedAt: null });
+            saveJSON(GOALS_KEY, goals);
+            renderGoals();
+            renderDashboard();
+            renderGoalPlans();
+            useBtn.textContent = "Added";
+            setTimeout(() => (useBtn.textContent = "Add"), 1000);
+          });
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "danger-btn";
+          delBtn.textContent = "Remove";
+          delBtn.addEventListener("click", () => {
+            templates.splice(actualIdx, 1);
+            saveJSON(TEMPLATES_KEY, templates);
+            renderLibrary();
+          });
+          actions.appendChild(useBtn);
+          actions.appendChild(delBtn);
+          li.appendChild(actions);
+          list.appendChild(li);
+        });
+      }
+
+      document.getElementById("librarySearch").addEventListener("input", renderLibrary);
+      document.getElementById("libraryFilterCategory").addEventListener("change", renderLibrary);
+      document.getElementById("resetLibraryBtn").addEventListener("click", () => { templates = DEFAULT_TEMPLATES.slice(); saveJSON(TEMPLATES_KEY, templates); renderLibrary(); });
+      document.getElementById("customTemplateForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const text = document.getElementById("tplText").value.trim();
+        if (!text) return;
+        templates.push({ text, category: document.getElementById("tplCategory").value });
+        saveJSON(TEMPLATES_KEY, templates);
+        e.target.reset();
+        renderLibrary();
+      });
+
+      function renderSchedule() {
+        const list = document.getElementById("scheduleList");
+        list.innerHTML = "";
+        const scheduled = goals.filter((g) => g.time).sort((a, b) => a.time.localeCompare(b.time));
+        if (scheduled.length === 0) {
+          list.innerHTML = `<div class="empty-text">No scheduled goals yet. Add a time in <strong>+ New Goal</strong>.</div>`;
+          return;
+        }
+        scheduled.forEach((g) => {
+          const li = document.createElement("li");
+          li.innerHTML = `<div><div class="goal-title">${g.text}</div><div class="goal-meta">${g.category}</div></div><strong>${g.time}</strong>`;
+          list.appendChild(li);
+        });
+      }
+
+      let audioCtx = null;
+      let alarmBeepInterval = null;
+
+      function ensureAudioContext() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) audioCtx = new AudioContextClass();
+        }
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      }
+
+      function playSingleChime() {
+        ensureAudioContext();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        [880, 1174.66].forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + i * 0.18);
+          gain.gain.setValueAtTime(0.001, now + i * 0.18);
+          gain.gain.exponentialRampToValueAtTime(0.25, now + i * 0.18 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.18 + 0.17);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + i * 0.18);
+          osc.stop(now + i * 0.18 + 0.18);
+        });
+      }
+
+      function triggerAlarm(title, message) {
+        document.getElementById("alarmBannerTitle").textContent = title;
+        document.getElementById("alarmBannerText").textContent = message;
+        document.getElementById("alarmBanner").classList.add("active");
+        playSingleChime();
+        clearInterval(alarmBeepInterval);
+        alarmBeepInterval = setInterval(playSingleChime, 1600);
+      }
+
+      function stopAlarm() {
+        clearInterval(alarmBeepInterval);
+        alarmBeepInterval = null;
+        document.getElementById("alarmBanner").classList.remove("active");
+      }
+
+      document.getElementById("stopAlarmBtn").addEventListener("click", stopAlarm);
+      document.getElementById("testAlarmBtn").addEventListener("click", () => { ensureAudioContext(); playSingleChime(); });
+
+      function updateLiveClock() {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        const ss = String(now.getSeconds()).padStart(2, "0");
+        const timeStr = `${hh}:${mm}:${ss}`;
+
+        document.getElementById("liveClock").textContent = timeStr;
+        document.getElementById("sidebarClock").textContent = timeStr;
+        document.getElementById("liveDate").textContent = now.toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+
+        if (reminderTime && `${hh}:${mm}` === reminderTime && ss === "00") {
+          const fireKey = `${now.toDateString()}-${reminderTime}`;
+          if (lastReminderFiredKey !== fireKey) {
+            lastReminderFiredKey = fireKey;
+            triggerAlarm("Daily Alarm!", `It's ${reminderTime} — time to check in on your goals.`);
+          }
+        }
+      }
+      setInterval(updateLiveClock, 1000);
+
+      let remainingSeconds = 25 * 60;
+      let timerInterval = null;
+
+      function updateTimerDisplay() {
+        const mins = String(Math.floor(remainingSeconds / 60)).padStart(2, "0");
+        const secs = String(remainingSeconds % 60).padStart(2, "0");
+        document.getElementById("timerDisplay").textContent = `${mins}:${secs}`;
+      }
+
+      document.getElementById("startTimerBtn").addEventListener("click", () => {
+        ensureAudioContext();
+        if (timerInterval) return;
+        document.getElementById("timerStatus").textContent = "Timer running...";
+        timerInterval = setInterval(() => {
+          if (remainingSeconds > 0) { remainingSeconds -= 1; updateTimerDisplay(); }
+          else {
+            clearInterval(timerInterval); timerInterval = null;
+            document.getElementById("timerStatus").textContent = "Alarm ringing — check your goals!";
+            triggerAlarm("Timer Finished!", "Time to check Momentum.");
+          }
+        }, 1000);
+      });
+
+      document.getElementById("pauseTimerBtn").addEventListener("click", () => { clearInterval(timerInterval); timerInterval = null; document.getElementById("timerStatus").textContent = "Paused."; });
+      document.getElementById("resetTimerBtn").addEventListener("click", () => {
+        clearInterval(timerInterval); timerInterval = null; stopAlarm();
+        const mins = Math.max(1, parseInt(document.getElementById("timerMinutes").value, 10) || 25);
+        remainingSeconds = mins * 60; updateTimerDisplay(); document.getElementById("timerStatus").textContent = "";
+      });
+      document.getElementById("timerMinutes").addEventListener("change", () => {
+        if (!timerInterval) {
+          const mins = Math.max(1, parseInt(document.getElementById("timerMinutes").value, 10) || 25);
+          remainingSeconds = mins * 60; updateTimerDisplay();
+        }
+      });
+
+      function updateReminderBadge() {
+        document.getElementById("reminderTime").value = reminderTime || "";
+        document.getElementById("activeReminderBadge").textContent = reminderTime ? `Alarm: ${reminderTime}` : "Alarm: Off";
+      }
+
+      document.getElementById("reminderForm").addEventListener("submit", (e) => {
+        e.preventDefault(); ensureAudioContext();
+        reminderTime = document.getElementById("reminderTime").value;
+        saveJSON(REMINDER_KEY, reminderTime); updateReminderBadge();
+        const status = document.getElementById("reminderSaveStatus");
+        status.textContent = reminderTime ? `Daily alarm set for ${reminderTime}` : "Alarm turned off";
+        setTimeout(() => (status.textContent = ""), 2500);
+      });
+
+      document.getElementById("clearAlarmBtn").addEventListener("click", () => {
+        reminderTime = ""; saveJSON(REMINDER_KEY, ""); updateReminderBadge(); stopAlarm();
+        const status = document.getElementById("reminderSaveStatus");
+        status.textContent = "Alarm turned off"; setTimeout(() => (status.textContent = ""), 2000);
+      });
+
+      applyTheme();
+      applyProfile();
+      updateReminderBadge();
+      updateLiveClock();
+      updateTimerDisplay();
+      renderGoals();
+      renderDashboard();
+      renderGoalPlans();
+      renderLibrary();
+      renderImportanceList();
+    })();
+  </script>
+</body>
+</html>
